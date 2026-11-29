@@ -1,0 +1,31 @@
+title: Certutil Used to Download File
+id: 19b08b1c-861d-4e75-a1ef-ea0c1baf202b
+status: stable
+description: Detects the use of certutil.exe to download files from the internet, a known living-off-the-land technique.
+references:
+    - https://github.com/SigmaHQ/sigma
+    - https://attack.mitre.org/techniques/T1105/
+    - https://attack.mitre.org/techniques/T1140/
+author: Endgame, JHasenbusch, Daniil Yugoslavskiy, oscd.community, adapted for evtx-triage
+date: 2019/10/24
+modified: 2024/01/10
+tags:
+    - attack.command_and_control
+    - attack.t1105
+    - attack.defense_evasion
+    - attack.t1140
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        Image|endswith: '\certutil.exe'
+        CommandLine|contains:
+            - '-urlcache'
+            - '/urlcache'
+            - '-decode'
+            - '/decode'
+    condition: selection
+falsepositives:
+    - Legitimate certificate operations
+level: high

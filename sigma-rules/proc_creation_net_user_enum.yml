@@ -1,0 +1,34 @@
+title: Net.exe User and Group Enumeration
+id: 183e7ea8-ac4b-4c23-9aec-b3dac4e401ac
+status: stable
+description: Detects the use of net.exe or net1.exe for user and group enumeration, commonly observed during reconnaissance.
+references:
+    - https://github.com/SigmaHQ/sigma
+    - https://attack.mitre.org/techniques/T1087/001/
+    - https://attack.mitre.org/techniques/T1087/002/
+author: Michael Haag (SigmaHQ), adapted for evtx-triage
+date: 2019/01/16
+modified: 2024/01/10
+tags:
+    - attack.discovery
+    - attack.t1087.001
+    - attack.t1087.002
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_image:
+        Image|endswith:
+            - '\net.exe'
+            - '\net1.exe'
+    selection_commands:
+        CommandLine|contains:
+            - ' user'
+            - ' group'
+            - ' localgroup'
+            - ' /domain'
+    condition: selection_image and selection_commands
+falsepositives:
+    - Administrative scripts and automation
+    - Help desk tools
+level: medium

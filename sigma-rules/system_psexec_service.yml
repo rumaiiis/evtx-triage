@@ -1,0 +1,29 @@
+title: PsExec Service Installation
+id: 42c575ea-e41e-41f1-b248-8093c3e82a28
+status: stable
+description: Detects the installation of a Windows service with characteristics matching PsExec, commonly used for lateral movement.
+references:
+    - https://github.com/SigmaHQ/sigma
+    - https://attack.mitre.org/techniques/T1569/002/
+    - https://attack.mitre.org/techniques/T1021/002/
+author: Thomas Patzke (SigmaHQ), adapted for evtx-triage
+date: 2017/02/12
+modified: 2024/01/10
+tags:
+    - attack.execution
+    - attack.t1569.002
+    - attack.lateral_movement
+    - attack.t1021.002
+logsource:
+    product: windows
+    service: system
+detection:
+    selection:
+        EventID: 7045
+        CommandLine|contains:
+            - 'PSEXESVC'
+            - 'psexec'
+    condition: selection
+falsepositives:
+    - Legitimate use of PsExec by system administrators
+level: high

@@ -1,0 +1,30 @@
+title: Suspicious Encoded PowerShell Command Line
+id: f26c6093-6f14-4b12-800f-0fcb46f5ffd0
+status: stable
+description: Detects PowerShell execution with encoded command arguments, commonly used to obfuscate malicious commands.
+references:
+    - https://github.com/SigmaHQ/sigma
+    - https://attack.mitre.org/techniques/T1059/001/
+    - https://attack.mitre.org/techniques/T1027/
+author: Florian Roth (SigmaHQ), adapted for evtx-triage
+date: 2022/09/15
+modified: 2024/01/10
+tags:
+    - attack.execution
+    - attack.t1059.001
+    - attack.defense_evasion
+    - attack.t1027
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        CommandLine|contains:
+            - '-EncodedCommand'
+            - '-enc '
+            - '-ec '
+            - '-encodedcommand'
+    condition: selection
+falsepositives:
+    - Legitimate administrative scripts using encoded commands
+level: high
