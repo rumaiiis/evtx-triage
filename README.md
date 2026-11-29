@@ -4,6 +4,10 @@ DFIR command-line tool for fast incident response triage of Windows event logs.
 
 > **Status:** Working against JSON event data and synthetic samples. EVTX parsing requires the `python-evtx` library and real `.evtx` files.
 
+![evtx-triage report](docs/screenshots/report.png)
+
+*HTML incident report generated from the synthetic sample logs.*
+
 ## Overview
 
 evtx-triage reads a directory of Windows event log files (`.evtx` or pre-parsed `.json`), normalises them into a unified UTC timeline, runs built-in detection rules and optional Sigma rule matching, and outputs a ranked findings list with an HTML incident report and CSV super-timeline.
@@ -122,7 +126,7 @@ The super-timeline CSV contains one row per event with these columns:
 | finding | Detection rule name if this event triggered a finding |
 | severity | Finding severity if applicable |
 
-A `docs/screenshots/` directory is included for adding real output screenshots.
+A screenshot of the generated report is shown at the top of this README (`docs/screenshots/report.png`).
 
 ## Built-in Detections
 
@@ -203,7 +207,7 @@ pytest --cov=evtx_triage --cov-report=term-missing
 
 ## Author
 
-**Rumais PP** -- Cyber Threat Detection Engineer -- [rumaiiis.github.io](https://rumaiiis.github.io) -- [LinkedIn](https://www.linkedin.com/in/rumais-pp)
+**Rumais PP** · Cyber Threat Detection Engineer · [rumaiiis.github.io](https://rumaiiis.github.io) · [LinkedIn](https://www.linkedin.com/in/rumais-pp)
 
 ## License
 
