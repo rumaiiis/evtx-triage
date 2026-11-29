@@ -1,5 +1,7 @@
 # evtx-triage
 
+[![CI](https://github.com/rumaiiis/evtx-triage/actions/workflows/ci.yml/badge.svg)](https://github.com/rumaiiis/evtx-triage/actions/workflows/ci.yml)
+
 DFIR command-line tool for fast incident response triage of Windows event logs.
 
 > **Status:** Working against JSON event data and synthetic samples. EVTX parsing requires the `python-evtx` library and real `.evtx` files.
