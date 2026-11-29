@@ -207,6 +207,12 @@ pytest --cov=evtx_triage --cov-report=term-missing
 - [ ] Support for additional log formats (XML exports, CSV, Elasticsearch JSON)
 - [ ] Interactive terminal dashboard
 
+## See Also
+
+- [ir-playbook-runner](https://github.com/rumaiiis/ir-playbook-runner) -- YAML-based IR playbook execution with API integrations
+- [detection-as-code](https://github.com/rumaiiis/detection-as-code) -- CI/CD pipeline for Sigma rule validation and SIEM conversion
+- [network-pcap-analyzer](https://github.com/rumaiiis/network-pcap-analyzer) -- PCAP analysis with beaconing detection and DNS tunneling
+
 ## Author
 
 **Rumais PP** · Cyber Threat Detection Engineer · [rumaiiis.github.io](https://rumaiiis.github.io) · [LinkedIn](https://www.linkedin.com/in/rumais-pp)
