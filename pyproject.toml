@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "evtx-triage"
+version = "0.1.0"
+description = "DFIR command-line tool for fast incident response triage of Windows event logs"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [{name = "Rumais PP"}]
+dependencies = [
+    "python-evtx>=0.7.4",
+    "pyyaml>=6.0",
+    "jinja2>=3.1",
+]
+
+[project.scripts]
+evtx-triage = "evtx_triage.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "pytest-cov"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
