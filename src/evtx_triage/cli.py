@@ -29,22 +29,39 @@ def _setup_logging(verbose: bool) -> None:
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    epilog = """\
-examples:
-  %(prog)s /path/to/collected-logs
-  %(prog)s /path/to/logs -o ./report
-  %(prog)s /path/to/logs --format html -o ./incident-2024
-  %(prog)s /path/to/logs -s ./custom-sigma-rules -o ./output
-  %(prog)s /path/to/logs --no-sigma --severity high -o ./output
-  %(prog)s /path/to/logs --no-builtin -s ./sigma-rules -o ./output
-  %(prog)s /path/to/logs -v --format csv -o ./timeline-only
-  %(prog)s --demo
-"""
     parser = argparse.ArgumentParser(
         prog="evtx-triage",
         description="DFIR tool for fast incident response triage of Windows event logs",
-        epilog=epilog,
         formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""\
+examples:
+  # Triage a directory of EVTX files with default settings
+  evtx-triage /cases/incident-42/evtx
+
+  # Generate HTML and CSV reports to a custom output directory
+  evtx-triage /cases/incident-42/evtx -o /cases/incident-42/reports
+
+  # Filter findings to high severity and above
+  evtx-triage /cases/incident-42/evtx --severity high
+
+  # Run with custom Sigma rules directory
+  evtx-triage /cases/incident-42/evtx -s ./custom-sigma-rules
+
+  # Skip Sigma matching and use only built-in detections
+  evtx-triage /cases/incident-42/evtx --no-sigma
+
+  # Skip built-in detections and use only Sigma rules
+  evtx-triage /cases/incident-42/evtx --no-builtin -s ./sigma-rules
+
+  # Output only CSV format for downstream processing
+  evtx-triage /cases/incident-42/evtx --format csv -o ./output
+
+  # Generate a demo report with synthetic data
+  evtx-triage --demo
+
+  # Verbose mode for debugging parsing issues
+  evtx-triage /cases/incident-42/evtx -v
+""",
     )
     parser.add_argument(
         "input_dir",
