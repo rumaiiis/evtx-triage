@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import html
+import math
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -117,6 +119,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   {severity_cards}
 </div>
 
+<h2>Severity Distribution</h2>
+<div style="display:flex;gap:32px;flex-wrap:wrap;align-items:flex-start;">
+  <div>{severity_donut}</div>
+  <div>{tactic_bar_chart}</div>
+</div>
+
+<h2>Event Timeline</h2>
+{timeline_svg}
+
 <h2>Findings</h2>
 {findings_table}
 
@@ -132,6 +143,121 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 </footer>
 </body>
 </html>"""
+
+
+def _build_severity_donut_svg(counts: dict[str, int], size: int = 180) -> str:
+    """Build an inline SVG donut chart for severity distribution."""
+    total = sum(counts.values())
+    if total == 0:
+        return ""
+    cx, cy, r = size // 2, size // 2, size // 2 - 16
+    circumference = 2 * math.pi * r
+    offset = 0
+    slices = []
+    legend = []
+
+    for i, level in enumerate(("critical", "high", "medium", "low", "info")):
+        value = counts.get(level, 0)
+        if value == 0:
+            continue
+        pct = value / total
+        dash = pct * circumference
+        color = SEVERITY_COLORS.get(level, "#90a4ae")
+        slices.append(
+            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" '
+            f'stroke="{color}" stroke-width="28" '
+            f'stroke-dasharray="{dash:.1f} {circumference - dash:.1f}" '
+            f'stroke-dashoffset="{-offset:.1f}" '
+            f'transform="rotate(-90 {cx} {cy})"/>'
+        )
+        offset += dash
+        legend.append(
+            f'<text x="{size + 8}" y="{24 + len(legend) * 20}" fill="{color}" '
+            f'font-size="12" font-family="monospace">'
+            f'● {level} ({value})</text>'
+        )
+
+    return (
+        f'<svg width="{size + 140}" height="{max(size, 24 + len(legend) * 20)}" '
+        f'xmlns="http://www.w3.org/2000/svg">'
+        f'<circle cx="{cx}" cy="{cy}" r="{r - 14}" fill="#0d1117"/>'
+        + "".join(slices)
+        + f'<text x="{cx}" y="{cy + 6}" fill="#e6edf3" font-size="20" '
+        f'text-anchor="middle" font-family="monospace" font-weight="bold">'
+        f'{total}</text>'
+        + "".join(legend) + "</svg>"
+    )
+
+
+def _build_timeline_svg(findings: list[Finding], width: int = 700) -> str:
+    """Build an SVG timeline with severity-colored dots."""
+    if not findings:
+        return ""
+    sorted_f = sorted(findings, key=lambda f: f.timestamp)
+    t_min = sorted_f[0].timestamp.timestamp()
+    t_max = sorted_f[-1].timestamp.timestamp()
+    span = t_max - t_min or 1
+
+    h = 100
+    pad_x, pad_y = 60, 20
+    chart_w = width - pad_x * 2
+
+    lines = [
+        f'<svg width="{width}" height="{h}" xmlns="http://www.w3.org/2000/svg">',
+        f'<line x1="{pad_x}" y1="{h // 2}" x2="{width - pad_x}" y2="{h // 2}" '
+        f'stroke="#30363d" stroke-width="2"/>',
+        f'<text x="{pad_x}" y="{h - 4}" fill="#8b949e" font-size="10" '
+        f'font-family="monospace">{sorted_f[0].timestamp.strftime("%H:%M:%S")}</text>',
+        f'<text x="{width - pad_x}" y="{h - 4}" fill="#8b949e" font-size="10" '
+        f'text-anchor="end" font-family="monospace">'
+        f'{sorted_f[-1].timestamp.strftime("%H:%M:%S")}</text>',
+    ]
+
+    for f in sorted_f:
+        x = pad_x + ((f.timestamp.timestamp() - t_min) / span) * chart_w
+        color = SEVERITY_COLORS.get(f.severity.lower(), "#90a4ae")
+        r = 6 if f.severity.lower() in ("critical", "high") else 4
+        lines.append(
+            f'<circle cx="{x:.0f}" cy="{h // 2}" r="{r}" fill="{color}" opacity="0.85">'
+            f'<title>{html.escape(f.rule_name)} ({f.severity})</title></circle>'
+        )
+
+    lines.append("</svg>")
+    return "\n".join(lines)
+
+
+def _build_tactic_bar_svg(findings: list[Finding], width: int = 450) -> str:
+    """Build a horizontal bar chart of ATT&CK tactics."""
+    tactic_counts: Counter[str] = Counter()
+    for f in findings:
+        for t in f.mitre_tactics:
+            tactic_counts[t] += 1
+    if not tactic_counts:
+        return ""
+
+    bar_h = 26
+    gap = 6
+    label_w = 160
+    chart_w = width - label_w - 50
+    total_h = len(tactic_counts) * (bar_h + gap) + gap
+    max_val = max(tactic_counts.values()) or 1
+
+    lines = [f'<svg width="{width}" height="{total_h}" xmlns="http://www.w3.org/2000/svg">']
+    y = gap
+    for tactic, count in tactic_counts.most_common():
+        bar_w = int((count / max_val) * chart_w)
+        lines.append(
+            f'<text x="{label_w - 8}" y="{y + bar_h - 9}" fill="#ccc" '
+            f'font-size="11" text-anchor="end" font-family="monospace">'
+            f'{html.escape(tactic)}</text>'
+            f'<rect x="{label_w}" y="{y}" width="{bar_w}" height="{bar_h - 4}" '
+            f'rx="3" fill="#58a6ff" opacity="0.8"/>'
+            f'<text x="{label_w + bar_w + 6}" y="{y + bar_h - 9}" fill="#eee" '
+            f'font-size="11" font-family="monospace">{count}</text>'
+        )
+        y += bar_h + gap
+    lines.append("</svg>")
+    return "\n".join(lines)
 
 
 def _severity_badge(severity: str) -> str:
@@ -248,6 +374,10 @@ def generate_html_report(report: TriageReport) -> str:
     time_start = report.start_time.strftime("%Y-%m-%d %H:%M:%S UTC") if report.start_time != datetime.min else "N/A"
     time_end = report.end_time.strftime("%Y-%m-%d %H:%M:%S UTC") if report.end_time != datetime.min else "N/A"
 
+    severity_donut = _build_severity_donut_svg(counts)
+    timeline_svg = _build_timeline_svg(sorted_findings)
+    tactic_bar = _build_tactic_bar_svg(report.findings)
+
     return HTML_TEMPLATE.format(
         generated_time=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
         source_path=html.escape(report.source_path),
@@ -255,6 +385,9 @@ def generate_html_report(report: TriageReport) -> str:
         files_processed=report.files_processed,
         total_findings=len(report.findings),
         severity_cards=_build_severity_cards(counts),
+        severity_donut=severity_donut,
+        timeline_svg=timeline_svg,
+        tactic_bar_chart=tactic_bar,
         findings_table=_build_findings_table(sorted_findings),
         attack_timeline=_build_attack_timeline(sorted_findings),
         attack_summary=_build_attack_summary(report.findings),
