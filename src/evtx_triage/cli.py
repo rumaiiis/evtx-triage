@@ -29,9 +29,22 @@ def _setup_logging(verbose: bool) -> None:
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    epilog = """\
+examples:
+  %(prog)s /path/to/collected-logs
+  %(prog)s /path/to/logs -o ./report
+  %(prog)s /path/to/logs --format html -o ./incident-2024
+  %(prog)s /path/to/logs -s ./custom-sigma-rules -o ./output
+  %(prog)s /path/to/logs --no-sigma --severity high -o ./output
+  %(prog)s /path/to/logs --no-builtin -s ./sigma-rules -o ./output
+  %(prog)s /path/to/logs -v --format csv -o ./timeline-only
+  %(prog)s --demo
+"""
     parser = argparse.ArgumentParser(
         prog="evtx-triage",
         description="DFIR tool for fast incident response triage of Windows event logs",
+        epilog=epilog,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "input_dir",
