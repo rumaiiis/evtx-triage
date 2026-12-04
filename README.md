@@ -134,6 +134,10 @@ pytest -v
 - [detection-as-code](https://github.com/rumaiiis/detection-as-code) -- CI/CD for Sigma rules
 - [network-pcap-analyzer](https://github.com/rumaiiis/network-pcap-analyzer) -- PCAP analysis with beacon detection
 
+## Author
+
+**Rumais PP** -- Detection Engineer -- [rumaiiis.github.io](https://rumaiiis.github.io) -- [LinkedIn](https://www.linkedin.com/in/rumais-pp)
+
 ## License
 
 MIT
