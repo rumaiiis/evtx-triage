@@ -9,9 +9,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from evtx_triage.detections import run_all_detections
+from evtx_triage.ioc_extractor import export_iocs_csv, extract_iocs, ioc_summary_text
+from evtx_triage.lateral_movement import detect_lateral_movement
 from evtx_triage.models import Finding, NormalizedEvent, TriageReport
 from evtx_triage.normalizer import normalize_all
 from evtx_triage.parser import walk_input_directory
+from evtx_triage.process_tree import build_process_tree, format_process_tree, process_tree_svg
 from evtx_triage.reporter import generate_html_report, write_reports
 from evtx_triage.sigma_matcher import load_sigma_rules, match_events
 from evtx_triage.timeline import build_timeline
@@ -59,6 +62,15 @@ examples:
   # Generate a demo report with synthetic data
   evtx-triage --demo
 
+  # Extract IOCs from event data
+  evtx-triage /cases/incident-42/evtx --ioc-extract
+
+  # Show process tree reconstruction
+  evtx-triage /cases/incident-42/evtx --process-tree
+
+  # Focus on lateral movement detections
+  evtx-triage /cases/incident-42/evtx --lateral-movement
+
   # Verbose mode for debugging parsing issues
   evtx-triage /cases/incident-42/evtx -v
 """,
@@ -104,6 +116,21 @@ examples:
         "-v", "--verbose",
         action="store_true",
         help="Enable verbose/debug logging",
+    )
+    parser.add_argument(
+        "--ioc-extract",
+        action="store_true",
+        help="Extract IPs, domains, hashes, and file paths from events",
+    )
+    parser.add_argument(
+        "--process-tree",
+        action="store_true",
+        help="Reconstruct and display process trees from creation events",
+    )
+    parser.add_argument(
+        "--lateral-movement",
+        action="store_true",
+        help="Run lateral movement detection heuristics (RDP, PsExec, WMI, services)",
     )
     parser.add_argument(
         "--demo",
@@ -497,6 +524,39 @@ def main(argv: list[str] | None = None) -> int:
             findings.extend(sigma_findings)
         else:
             logger.info("No Sigma rules directory found, skipping")
+
+    if args.lateral_movement or not (args.no_builtin and args.no_sigma):
+        lat_findings = detect_lateral_movement(events)
+        logger.info("Lateral movement detections: %d findings", len(lat_findings))
+        findings.extend(lat_findings)
+
+    if args.process_tree:
+        roots = build_process_tree(events)
+        if roots:
+            tree_text = format_process_tree(roots)
+            print("\n--- Process Tree ---")
+            print(tree_text)
+            print("---")
+
+            out_dir = Path(args.output)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            svg_content = process_tree_svg(roots)
+            if svg_content:
+                svg_path = out_dir / "process-tree.svg"
+                svg_path.write_text(svg_content, encoding="utf-8")
+                logger.info("Process tree SVG: %s", svg_path)
+        else:
+            logger.info("No process creation events found for tree reconstruction")
+
+    if args.ioc_extract:
+        iocs = extract_iocs(events)
+        print(f"\n{ioc_summary_text(iocs)}")
+
+        out_dir = Path(args.output)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        ioc_csv_path = out_dir / "extracted-iocs.csv"
+        ioc_csv_path.write_text(export_iocs_csv(iocs), encoding="utf-8")
+        logger.info("IOCs exported: %s (%d entries)", ioc_csv_path, len(iocs))
 
     min_severity_idx = SEVERITY_LEVELS.index(args.severity)
     severity_order = {s: i for i, s in enumerate(SEVERITY_LEVELS)}
