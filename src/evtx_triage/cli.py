@@ -11,6 +11,7 @@ from pathlib import Path
 from evtx_triage.detections import run_all_detections
 from evtx_triage.ioc_extractor import export_iocs_csv, extract_iocs, ioc_summary_text
 from evtx_triage.lateral_movement import detect_lateral_movement
+from evtx_triage.persistence import detect_persistence, format_persistence_report, persistence_to_findings
 from evtx_triage.models import Finding, NormalizedEvent, TriageReport
 from evtx_triage.normalizer import normalize_all
 from evtx_triage.parser import walk_input_directory
@@ -131,6 +132,11 @@ examples:
         "--lateral-movement",
         action="store_true",
         help="Run lateral movement detection heuristics (RDP, PsExec, WMI, services)",
+    )
+    parser.add_argument(
+        "--persistence",
+        action="store_true",
+        help="Detect persistence mechanisms (scheduled tasks, services, registry, WMI)",
     )
     parser.add_argument(
         "--demo",
@@ -529,6 +535,15 @@ def main(argv: list[str] | None = None) -> int:
         lat_findings = detect_lateral_movement(events)
         logger.info("Lateral movement detections: %d findings", len(lat_findings))
         findings.extend(lat_findings)
+
+    if args.persistence or not (args.no_builtin and args.no_sigma):
+        persistence_items = detect_persistence(events)
+        if persistence_items:
+            persist_findings = persistence_to_findings(persistence_items)
+            logger.info("Persistence detections: %d mechanisms", len(persistence_items))
+            findings.extend(persist_findings)
+            if args.persistence:
+                print(f"\n{format_persistence_report(persistence_items)}")
 
     if args.process_tree:
         roots = build_process_tree(events)
