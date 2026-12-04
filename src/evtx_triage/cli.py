@@ -8,6 +8,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from evtx_triage.cross_correlator import correlate_events, print_correlation_report
 from evtx_triage.detections import run_all_detections
 from evtx_triage.ioc_extractor import export_iocs_csv, extract_iocs, ioc_summary_text
 from evtx_triage.lateral_movement import detect_lateral_movement
@@ -19,6 +20,7 @@ from evtx_triage.process_tree import build_process_tree, format_process_tree, pr
 from evtx_triage.reporter import generate_html_report, write_reports
 from evtx_triage.sigma_matcher import load_sigma_rules, match_events
 from evtx_triage.timeline import build_timeline
+from evtx_triage.triage_report import generate_triage_summary, print_triage_summary
 
 SEVERITY_LEVELS = ("critical", "high", "medium", "low", "info")
 
@@ -137,6 +139,16 @@ examples:
         "--persistence",
         action="store_true",
         help="Detect persistence mechanisms (scheduled tasks, services, registry, WMI)",
+    )
+    parser.add_argument(
+        "--correlate",
+        action="store_true",
+        help="Run cross-host event correlation to find attack chains",
+    )
+    parser.add_argument(
+        "--summary",
+        action="store_true",
+        help="Generate automated triage summary with risk rating and recommendations",
     )
     parser.add_argument(
         "--demo",
@@ -573,6 +585,10 @@ def main(argv: list[str] | None = None) -> int:
         ioc_csv_path.write_text(export_iocs_csv(iocs), encoding="utf-8")
         logger.info("IOCs exported: %s (%d entries)", ioc_csv_path, len(iocs))
 
+    if args.correlate:
+        corr_report = correlate_events(events, time_window_minutes=10)
+        print_correlation_report(corr_report)
+
     min_severity_idx = SEVERITY_LEVELS.index(args.severity)
     severity_order = {s: i for i, s in enumerate(SEVERITY_LEVELS)}
     findings = [
@@ -594,6 +610,10 @@ def main(argv: list[str] | None = None) -> int:
         timeline=timeline,
         findings=findings,
     )
+
+    if args.summary:
+        triage_summary = generate_triage_summary(report)
+        print_triage_summary(triage_summary)
 
     formats = set(f.strip().lower() for f in args.format.split(","))
     written = write_reports(report, args.output, formats)
