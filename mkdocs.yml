@@ -1,0 +1,30 @@
+site_name: evtx-triage
+site_url: https://rumaiiis.github.io/evtx-triage
+repo_url: https://github.com/rumaiiis/evtx-triage
+repo_name: rumaiiis/evtx-triage
+
+theme:
+  name: material
+  palette:
+    scheme: slate
+    primary: green
+    accent: green
+  features:
+    - navigation.sections
+    - navigation.expand
+    - content.code.copy
+
+nav:
+  - Home: index.md
+  - Getting Started: getting-started.md
+  - Usage: usage.md
+  - Architecture: architecture.md
+  - API Reference: api.md
+  - Contributing: contributing.md
+
+markdown_extensions:
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - admonition
+  - toc:
+      permalink: true
