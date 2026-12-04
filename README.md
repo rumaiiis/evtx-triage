@@ -40,6 +40,37 @@ evtx-triage ./collected-logs --no-sigma -o ./output
 evtx-triage ./samples/synthetic -o ./output
 ```
 
+## Sample output
+
+```text
+$ evtx-triage ./samples/synthetic -o ./output
+[+] Loading logs from ./samples/synthetic/
+    Security.evtx       12,847 events
+    Sysmon.evtx          8,431 events
+    PowerShell.evtx       2,156 events
+    ──────────────────────────────
+    Total                23,434 events
+
+[+] Running 8 built-in detection rules...
+    [!] CRITICAL  Credential Dumping (LSASS)         3 hits   T1003.001
+    [!] HIGH      Encoded PowerShell Execution        7 hits   T1059.001
+    [!] HIGH      Remote Service Installation         2 hits   T1021.002
+    [!] MEDIUM    Scheduled Task Created              4 hits   T1053.005
+    [!] MEDIUM    Registry Run Key Modified           3 hits   T1547.001
+    [-] LOW       Event Log Cleared                   1 hit    T1070.001
+    [-] INFO      New Service Installed               8 hits   T1543.003
+    [-] INFO      User Account Created                2 hits   T1136.001
+
+[+] Timeline: 2024-12-01T08:14:22Z to 2024-12-01T16:52:08Z (8h 37m)
+[+] Findings: 30 detections across 7 ATT&CK techniques
+
+[*] HTML report -> output/report.html
+[*] CSV export  -> output/findings.csv
+[*] Timeline    -> output/timeline.csv
+```
+
+HTML report includes severity charts, ATT&CK technique mapping, event timeline, and process tree reconstruction.
+
 Options:
 
 ```
