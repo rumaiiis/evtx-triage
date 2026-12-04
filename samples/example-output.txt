@@ -1,0 +1,65 @@
+$ evtx-triage analyze security.evtx --format html
+
+evtx-triage v0.1.0
+Processing: security.evtx (2.4 MB)
+
+Events parsed: 1,247
+Time range: 2024-11-15 08:12:00 UTC to 2024-11-15 10:45:00 UTC
+
+Severity Distribution:
+  CRITICAL  3
+  HIGH      8
+  MEDIUM    22
+  LOW       45
+  INFO      1,169
+
+Top Event IDs:
+  4624  Logon Success           412
+  4625  Logon Failure           187
+  4688  Process Creation        334
+  4697  Service Installation    14
+  7045  New Service             9
+  1102  Log Cleared             3
+  4698  Scheduled Task          6
+  4728  Group Membership        11
+  4732  Local Group Changed     8
+
+MITRE ATT&CK Tactics:
+  Initial Access        2 findings
+  Execution             4 findings
+  Persistence           3 findings
+  Privilege Escalation  2 findings
+  Defense Evasion       3 findings
+  Credential Access     5 findings
+  Discovery             6 findings
+  Lateral Movement      3 findings
+
+Findings by Severity:
+  [CRITICAL] Audit Log Cleared
+    Event 1102 | WS-PC01.corp.test | jsmith | 2024-11-15 09:24:00
+    ATT&CK: T1070.001 (Defense Evasion)
+
+  [CRITICAL] Suspicious Service Installation
+    Event 7045 | DC01.corp.test | admin_svc | 2024-11-15 08:54:00
+    Path: C:\Windows\Temp\svc_update.exe
+    ATT&CK: T1543.003 (Persistence)
+
+  [HIGH] Encoded PowerShell Execution
+    Event 4688 | WS-PC01.corp.test | jsmith | 2024-11-15 08:30:00
+    Command: powershell.exe -enc SQBFAFgAIAAoA...
+    ATT&CK: T1059.001 (Execution)
+
+  [HIGH] Brute Force Logon Attempts
+    Event 4625 x3 | WS-PC01.corp.test | 192.0.2.55 | 08:17:00-08:19:00
+    ATT&CK: T1110.001 (Credential Access)
+
+  [MEDIUM] Domain Reconnaissance Commands
+    Event 4688 x2 | WS-PC01.corp.test | jsmith | 08:32:00-08:34:00
+    Commands: net user, nltest /dclist
+    ATT&CK: T1087.002, T1018 (Discovery)
+
+Output written:
+  output/incident_report.html (84 KB)
+  output/timeline.csv (312 KB)
+
+Done: 1,247 events, 78 findings in 1.8s

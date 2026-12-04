@@ -5,14 +5,14 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from evtx_triage.detections import run_all_detections
-from evtx_triage.models import TriageReport
+from evtx_triage.models import Finding, NormalizedEvent, TriageReport
 from evtx_triage.normalizer import normalize_all
 from evtx_triage.parser import walk_input_directory
-from evtx_triage.reporter import write_reports
+from evtx_triage.reporter import generate_html_report, write_reports
 from evtx_triage.sigma_matcher import load_sigma_rules, match_events
 from evtx_triage.timeline import build_timeline
 
@@ -35,6 +35,8 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "input_dir",
+        nargs="?",
+        default=None,
         help="Directory containing .evtx and/or .json event files",
     )
     parser.add_argument(
@@ -73,7 +75,340 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Enable verbose/debug logging",
     )
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Generate a demo HTML report with synthetic data and exit",
+    )
+    args = parser.parse_args(argv)
+
+    if not args.demo and args.input_dir is None:
+        parser.error("input_dir is required unless --demo is used")
+
+    return args
+
+
+def _build_demo_data() -> TriageReport:
+    """Build synthetic triage data for demonstrating the HTML report."""
+    base_time = datetime(2024, 11, 15, 8, 12, 0, tzinfo=timezone.utc)
+
+    events = [
+        # Logon events on WS-PC01
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=0),
+            hostname="WS-PC01.corp.test",
+            username="jsmith",
+            event_id=4624,
+            channel="Security",
+            provider="Microsoft-Windows-Security-Auditing",
+            source_ip="192.0.2.10",
+            logon_type=10,
+            description="Successful logon (RemoteInteractive)",
+        ),
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=3),
+            hostname="WS-PC01.corp.test",
+            username="admin_svc",
+            event_id=4624,
+            channel="Security",
+            provider="Microsoft-Windows-Security-Auditing",
+            source_ip="198.51.100.44",
+            logon_type=3,
+            description="Successful logon (Network)",
+        ),
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=5),
+            hostname="WS-PC01.corp.test",
+            username="unknown_user",
+            event_id=4625,
+            channel="Security",
+            provider="Microsoft-Windows-Security-Auditing",
+            source_ip="192.0.2.55",
+            logon_type=10,
+            description="Failed logon attempt",
+        ),
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=6),
+            hostname="WS-PC01.corp.test",
+            username="unknown_user",
+            event_id=4625,
+            channel="Security",
+            provider="Microsoft-Windows-Security-Auditing",
+            source_ip="192.0.2.55",
+            logon_type=10,
+            description="Failed logon attempt",
+        ),
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=7),
+            hostname="WS-PC01.corp.test",
+            username="unknown_user",
+            event_id=4625,
+            channel="Security",
+            provider="Microsoft-Windows-Security-Auditing",
+            source_ip="192.0.2.55",
+            logon_type=10,
+            description="Failed logon attempt",
+        ),
+        # Process creation with suspicious command line
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=15),
+            hostname="WS-PC01.corp.test",
+            username="jsmith",
+            event_id=4688,
+            channel="Security",
+            provider="Microsoft-Windows-Security-Auditing",
+            process_name="C:\\Windows\\System32\\cmd.exe",
+            command_line="cmd.exe /c whoami /priv",
+            parent_process="C:\\Windows\\explorer.exe",
+            description="New process created",
+        ),
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=18),
+            hostname="WS-PC01.corp.test",
+            username="jsmith",
+            event_id=4688,
+            channel="Security",
+            provider="Microsoft-Windows-Security-Auditing",
+            process_name="C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            command_line="powershell.exe -enc SQBFAFgAIAAoA...",
+            parent_process="C:\\Windows\\System32\\cmd.exe",
+            description="New process created",
+        ),
+        # Service installation on DC01
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=42),
+            hostname="DC01.corp.test",
+            username="admin_svc",
+            event_id=7045,
+            channel="System",
+            provider="Service Control Manager",
+            process_name="C:\\Windows\\Temp\\svc_update.exe",
+            description="New service installed",
+        ),
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=43),
+            hostname="DC01.corp.test",
+            username="admin_svc",
+            event_id=4697,
+            channel="Security",
+            provider="Microsoft-Windows-Security-Auditing",
+            process_name="C:\\Windows\\Temp\\svc_update.exe",
+            description="Service installed in the system",
+        ),
+        # Lateral movement RDP to DC01
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=38),
+            hostname="DC01.corp.test",
+            username="admin_svc",
+            event_id=4624,
+            channel="Security",
+            provider="Microsoft-Windows-Security-Auditing",
+            source_ip="192.0.2.10",
+            logon_type=10,
+            description="Successful logon (RemoteInteractive)",
+        ),
+        # Account manipulation
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=55),
+            hostname="DC01.corp.test",
+            username="admin_svc",
+            event_id=4728,
+            channel="Security",
+            provider="Microsoft-Windows-Security-Auditing",
+            description="Member added to security-enabled global group",
+        ),
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=56),
+            hostname="DC01.corp.test",
+            username="admin_svc",
+            event_id=4732,
+            channel="Security",
+            provider="Microsoft-Windows-Security-Auditing",
+            description="Member added to security-enabled local group",
+        ),
+        # Audit log cleared
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=72),
+            hostname="WS-PC01.corp.test",
+            username="jsmith",
+            event_id=1102,
+            channel="Security",
+            provider="Microsoft-Windows-Eventlog",
+            description="Audit log was cleared",
+        ),
+        # Additional process activity
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=20),
+            hostname="WS-PC01.corp.test",
+            username="jsmith",
+            event_id=4688,
+            channel="Security",
+            provider="Microsoft-Windows-Security-Auditing",
+            process_name="C:\\Windows\\System32\\net.exe",
+            command_line="net user admin_svc /domain",
+            parent_process="C:\\Windows\\System32\\cmd.exe",
+            description="New process created",
+        ),
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=22),
+            hostname="WS-PC01.corp.test",
+            username="jsmith",
+            event_id=4688,
+            channel="Security",
+            provider="Microsoft-Windows-Security-Auditing",
+            process_name="C:\\Windows\\System32\\nltest.exe",
+            command_line="nltest /dclist:corp.test",
+            parent_process="C:\\Windows\\System32\\cmd.exe",
+            description="New process created",
+        ),
+        # Scheduled task creation
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=65),
+            hostname="DC01.corp.test",
+            username="admin_svc",
+            event_id=4698,
+            channel="Security",
+            provider="Microsoft-Windows-Security-Auditing",
+            process_name="C:\\Windows\\System32\\schtasks.exe",
+            command_line="schtasks /create /tn UpdateCheck /tr C:\\Windows\\Temp\\svc_update.exe /sc daily",
+            description="Scheduled task created",
+        ),
+        # Additional network logon
+        NormalizedEvent(
+            timestamp=base_time + timedelta(minutes=90),
+            hostname="WS-PC01.corp.test",
+            username="backup_svc",
+            event_id=4624,
+            channel="Security",
+            provider="Microsoft-Windows-Security-Auditing",
+            source_ip="198.51.100.12",
+            logon_type=3,
+            description="Successful logon (Network)",
+        ),
+    ]
+
+    findings = [
+        Finding(
+            rule_name="Audit Log Cleared",
+            severity="critical",
+            description="Security audit log was cleared, potential evidence destruction",
+            events=[events[13]],
+            mitre_tactics=["Defense Evasion"],
+            mitre_techniques=["T1070.001"],
+            timestamp=events[13].timestamp,
+        ),
+        Finding(
+            rule_name="Suspicious Service Installation",
+            severity="critical",
+            description="New service installed from a temporary directory on a domain controller",
+            events=[events[8], events[9]],
+            mitre_tactics=["Persistence", "Privilege Escalation"],
+            mitre_techniques=["T1543.003"],
+            timestamp=events[8].timestamp,
+        ),
+        Finding(
+            rule_name="Encoded PowerShell Execution",
+            severity="high",
+            description="PowerShell executed with encoded command, commonly used to evade detection",
+            events=[events[7]],
+            mitre_tactics=["Execution"],
+            mitre_techniques=["T1059.001"],
+            timestamp=events[7].timestamp,
+        ),
+        Finding(
+            rule_name="Brute Force Logon Attempts",
+            severity="high",
+            description="Multiple failed logon attempts from a single source address",
+            events=[events[2], events[3], events[4]],
+            mitre_tactics=["Credential Access"],
+            mitre_techniques=["T1110.001"],
+            timestamp=events[2].timestamp,
+        ),
+        Finding(
+            rule_name="Lateral Movement via RDP",
+            severity="high",
+            description="Remote desktop logon to domain controller from workstation",
+            events=[events[10]],
+            mitre_tactics=["Lateral Movement"],
+            mitre_techniques=["T1021.001"],
+            timestamp=events[10].timestamp,
+        ),
+        Finding(
+            rule_name="Scheduled Task for Persistence",
+            severity="high",
+            description="Scheduled task created pointing to executable in temporary directory",
+            events=[events[16]],
+            mitre_tactics=["Persistence"],
+            mitre_techniques=["T1053.005"],
+            timestamp=events[16].timestamp,
+        ),
+        Finding(
+            rule_name="Domain Reconnaissance Commands",
+            severity="medium",
+            description="Enumeration of domain users and domain controllers via net.exe and nltest.exe",
+            events=[events[14], events[15]],
+            mitre_tactics=["Discovery"],
+            mitre_techniques=["T1087.002", "T1018"],
+            timestamp=events[14].timestamp,
+        ),
+        Finding(
+            rule_name="Privilege Escalation via Group Membership",
+            severity="medium",
+            description="User added to privileged security groups on domain controller",
+            events=[events[11], events[12]],
+            mitre_tactics=["Persistence", "Privilege Escalation"],
+            mitre_techniques=["T1098"],
+            timestamp=events[11].timestamp,
+        ),
+        Finding(
+            rule_name="Suspicious Service Account Logon",
+            severity="medium",
+            description="Service account authenticated from external network range",
+            events=[events[1]],
+            mitre_tactics=["Initial Access"],
+            mitre_techniques=["T1078"],
+            timestamp=events[1].timestamp,
+        ),
+        Finding(
+            rule_name="Local Privilege Check",
+            severity="low",
+            description="User executed whoami with privilege enumeration flag",
+            events=[events[5]],
+            mitre_tactics=["Discovery"],
+            mitre_techniques=["T1033"],
+            timestamp=events[5].timestamp,
+        ),
+        Finding(
+            rule_name="Remote Interactive Logon",
+            severity="low",
+            description="Interactive logon from remote host to workstation",
+            events=[events[0]],
+            mitre_tactics=["Initial Access"],
+            mitre_techniques=["T1078"],
+            timestamp=events[0].timestamp,
+        ),
+        Finding(
+            rule_name="Network Logon from Backup Service",
+            severity="info",
+            description="Backup service account authenticated over the network",
+            events=[events[17]],
+            mitre_tactics=["Valid Accounts"],
+            mitre_techniques=["T1078"],
+            timestamp=events[17].timestamp,
+        ),
+    ]
+
+    end_time = base_time + timedelta(minutes=90)
+
+    return TriageReport(
+        source_path="demo (synthetic data)",
+        start_time=base_time,
+        end_time=end_time,
+        total_events=len(events),
+        files_processed=3,
+        timeline=sorted(events, key=lambda e: e.timestamp),
+        findings=findings,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -81,6 +416,15 @@ def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
     _setup_logging(args.verbose)
     logger = logging.getLogger(__name__)
+
+    if args.demo:
+        logger.info("evtx-triage demo mode: generating synthetic report")
+        report = _build_demo_data()
+        html_content = generate_html_report(report)
+        output_path = Path("demo-report.html")
+        output_path.write_text(html_content, encoding="utf-8")
+        logger.info("Demo report written to %s", output_path)
+        return 0
 
     logger.info("evtx-triage starting")
     logger.info("Input: %s", args.input_dir)
