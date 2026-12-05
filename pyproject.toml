@@ -7,13 +7,27 @@ name = "evtx-triage"
 version = "0.1.0"
 description = "DFIR command-line tool for fast incident response triage of Windows event logs"
 requires-python = ">=3.11"
+readme = "README.md"
 license = {text = "MIT"}
 authors = [{name = "Rumais PP"}]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Information Technology",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
 dependencies = [
     "python-evtx>=0.7.4",
     "pyyaml>=6.0",
     "jinja2>=3.1",
 ]
+
+[project.urls]
+Homepage = "https://github.com/rumaiiis/evtx-triage"
+Repository = "https://github.com/rumaiiis/evtx-triage"
+Documentation = "https://rumaiiis.github.io/evtx-triage"
+Issues = "https://github.com/rumaiiis/evtx-triage/issues"
 
 [project.scripts]
 evtx-triage = "evtx_triage.cli:main"
