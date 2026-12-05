@@ -3,6 +3,7 @@
 [![CI](https://github.com/rumaiiis/evtx-triage/actions/workflows/ci.yml/badge.svg)](https://github.com/rumaiiis/evtx-triage/actions/workflows/ci.yml)
 
 ![Python](https://img.shields.io/badge/python-3.9%2B-blue?style=flat-square) ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square) [![Docs](https://img.shields.io/badge/docs-mkdocs-blue?style=flat-square)](https://rumaiiis.github.io/evtx-triage)
+[![CodeQL](https://github.com/rumaiiis/evtx-triage/actions/workflows/codeql.yml/badge.svg)](https://github.com/rumaiiis/evtx-triage/actions/workflows/codeql.yml)
 
 ```bash
 evtx-triage ./collected-logs -o ./report
